@@ -1,6 +1,6 @@
 # Agent.md: Painel de Ordens de Serviço (NPP)
 
-Guia para pessoas e IAs que vão continuar este projeto. Descreve o que existe no código em **21/12/2026**: regras de negócio, dados, design, implementação, decisões e pendências.
+Guia para pessoas e IAs que vão continuar este projeto. Descreve o que existe no código em **22/12/2026**: regras de negócio, dados, design, implementação, decisões e pendências.
 
 - **Leia primeiro:** seções 1 a 4. Elas evitam quase todos os erros possíveis aqui.
 - **Uso do painel (visão do usuário):** `README.md`.
@@ -28,7 +28,7 @@ Painel web para acompanhar e gerenciar as ordens de serviço (OS) de manutençã
 
 1. **Usar só a aba `BASE_PCP_CARTEIRA`.** A primeira versão usou outro arquivo e foi refeita por isso.
 2. **OS e serviço são coisas diferentes.** OS = 1 linha da base. Serviços = **soma da coluna `QTD`**.
-3. **Uma OS pendente com prazo no mês atual nunca pode ser programada para o mês seguinte.**
+3. **Só OS pendente com prazo no mês atual pode ser programada**, e nunca para o mês seguinte. O calendário mostra só OS com prazo no período selecionado.
 4. **Redistribuir e resetar afetam só as OS filtradas.**
 5. **Filtros são de seleção múltipla e interligados** (opções sem OS somem).
 6. **A Visão geral sempre abre no mês atual**, pela coluna `PRAZO`.
@@ -146,9 +146,11 @@ Todos os valores são **strings**; vazio é `''`. Datas são `AAAA-MM-DD`, entã
 **Dia no calendário** (`dayOf`): executada → `exec` (ou `prog` na falta); pendente → `prog`.
 
 ### Período
-- Visão geral e Serviços filtram por **`PRAZO`**. Atalhos: mês anterior, atual, próximo, trimestre, ano, tudo, ou De/Até.
+- Visão geral, Serviços e Calendário filtram por **`PRAZO`** e compartilham o mesmo período (`state.range`). Atalhos: mês anterior, atual, próximo, trimestre, ano, tudo, ou De/Até.
 - Equipes filtra por **data de execução** e tem período próprio.
-- O calendário não usa o período; mostra o mês navegado.
+- **Calendário** (`calList()` = filtros + período): cada OS aparece no dia de `dayOf`, mas só se o **prazo** estiver no período. Vale também para a gaveta do dia, "Executar todas", PDF, CSV, redistribuir e resetar.
+  - `showMonth`: se o período é um mês inteiro, as setas e "Hoje" trocam o período junto; num intervalo maior, só mudam o mês exibido, até sair do intervalo. `syncCalToRange` faz o caminho inverso.
+  - `renderCalInfo` informa quantas OS do período estão no mês exibido, em outros meses (ex.: prazo em dezembro, executada em novembro) e sem data.
 - Clicar num KPI abre a lista de OS com o período herdado (`state.ordRange`, chip removível). Pelo menu lateral, a lista abre sem período.
 
 ### OS × Serviços
@@ -173,12 +175,15 @@ Campos: REGIAO, TIPO_DEFEITO, RECURSO, RECURSO_EXECUTOR, PRIORIDADE, mais a busc
 - A lista de campos fica em `FILTERS`. Para um filtro novo: item em `FILTERS`, chave em `state.f`, `<div class="ms" data-key="…">` no HTML e nome em `filterLines()`.
 
 ### Agendamento no calendário
+- **Só pendente com prazo no mês atual pode ser programada** (`podeProgramar`), inclusive no painel lateral. As demais são recusadas ao arrastar e, no formulário, ficam com a data programada travada; os outros campos continuam editáveis. Marcar como executada é livre.
+- O botão **+** e "Agendar neste dia" só existem nos dias do mês atual.
+- Programações antigas de OS com outro prazo não são apagadas.
 - Arrastar uma pendente grava `prog`; arrastar uma executada grava `exec` (`reschedule`).
 - `violaMesAtual` bloqueia, ao arrastar e no formulário, OS pendente com prazo no mês atual indo para depois do último dia do mês.
 - "Executada" pelo botão rápido grava como execução a data programada, se já passou, ou hoje.
 
 ### Redistribuir mês (`planRedistribution`)
-1. Entram as OS **filtradas, pendentes e com prazo no mês atual**.
+1. Entram as OS **filtradas, pendentes e com prazo no mês atual**, dentro do período selecionado. Se o período não inclui o mês atual, os botões ficam desativados.
 2. Janela: da data inicial (padrão hoje, nunca antes) ao último dia do mês. Nenhuma passa do próprio prazo; se o prazo já venceu, vai o quanto antes.
 3. Padrões: seg–sex, sem feriados nacionais, equilibrar por nº de OS, só OS sem programação válida, agrupar por alimentador.
 4. **Agrupamento:** OS do mesmo alimentador e mesmo limite de prazo formam um bloco. Os mais urgentes vêm primeiro; depois, os maiores.
@@ -202,7 +207,7 @@ Prioridade definida pelo usuário: **manter o alimentador junto vale mais do que
 ### Relatório Sem direcionamento
 `PRIORIDADE = SEM DIRECIONAMENTO` **e** `PLANO_QUALIDADE = SIM`. Colunas, nesta ordem: `REGIAO, ALIMENTADOR, CH_DIRECIONADORA, OS_CORRECAO, PRIORIDADE, QTD, TIPO_DEFEITO`. 
 
-Obedece a **todos os filtros aplicados**: os cinco campos, a busca, o serviço e o **período de prazo**. O período já vem ligado nas telas que o usam (`viewUsesRange()`: Visão geral, Serviços e lista de OS com período); nas outras, começa em "Todos os prazos". A janela permite alternar entre os dois e mostra os filtros usados.
+Obedece a **todos os filtros aplicados**: os cinco campos, a busca, o serviço e o **período de prazo**. O período já vem ligado nas telas que o usam (`viewUsesRange()`: Visão geral, Serviços, Calendário e lista de OS com período); nas outras, começa em "Todos os prazos". A janela permite alternar entre os dois e mostra os filtros usados.
 
 Referência na base atual: 1.268 linhas em todos os prazos, 357 em 2026 e 60 em dezembro/2026.
 
@@ -247,7 +252,7 @@ Ordem dos scripts no HTML: `ordens.js`, `importar.js`, `relatorio.js`, `exportar
 | Navegação | `TITLES`, `go`, `render` |
 | Visão geral | `metaInfo`, `renderDashboard`, `GROUPS`, `renderTrend` |
 | Lista de OS | `tabList`, `sorted`, `ordersList`, `renderOrders`, `rowHTML` |
-| Calendário | `renderCalendar`, `renderSide`, `openDay`, `renderDrawer`, `reschedule` |
+| Calendário | `calList`, `renderCalendar`, `renderCalInfo`, `showMonth`, `podeProgramar`, `renderSide`, `openDay`, `renderDrawer`, `reschedule` |
 | Redistribuir e resetar | `feriados`, `planRedistribution`, `openRedistribute`, `planReset`, `openResetRedist` |
 | Ações e formulário | `markDone`, `markDayDone`, `openForm` |
 | Serviços | `aggregateServices`, `renderServices`, `openService` |
@@ -343,7 +348,7 @@ Padrões: nomes BEM (`bloco__parte--variação`), estados com `is-*`, reaproveit
 | **Relatório PDF** | mês exibido, com filtros, calendário e lista de OS opcional |
 | **WhatsApp** | texto da Visão geral, completo ou resumido, com seções à escolha e edição |
 | **Atualizar base** | importa XLSX/CSV, religa os ajustes e permite voltar à base anterior |
-| **Nova OS / editar / excluir** | formulário com campos obrigatórios `os, regiao, alim, tipo, prog, prazo` |
+| **Nova OS / editar / excluir** | formulário com campos obrigatórios `os, regiao, alim, tipo, prazo` e, para pendente com prazo no mês atual, `prog` |
 | **Exportar CSV** | acompanha a tela: OS (colunas da planilha), serviços ou ranking |
 | **Sem direcionamento** | relatório XLSX/CSV |
 
@@ -360,6 +365,7 @@ Padrões: nomes BEM (`bloco__parte--variação`), estados com `is-*`, reaproveit
 10. Importação de XLSX/CSV pela tela.
 11. Nome NPP no menu, PDF do calendário e texto para WhatsApp.
 12. Equipes e relatório Sem direcionamento.
+13. Calendário limitado ao período de prazo e programação só de OS com prazo no mês atual.
 
 ---
 

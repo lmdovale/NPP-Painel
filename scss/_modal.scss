@@ -97,6 +97,8 @@
     &:focus { border-color: $neo-green; background: $white; @include focus-ring; }
   }
   textarea { height: 84px; padding: 10px 12px; resize: vertical; }
+  &.is-locked input { background: $ink-100; color: $ink-500; cursor: not-allowed; }
+  &__note { font-size: 11.5px; line-height: 1.35; color: $ink-500; }
   &.is-invalid input, &.is-invalid select { border-color: $neo-red; animation: shake .4s; }
 }
 

@@ -8,7 +8,7 @@ Painel em HTML + SCSS + JavaScript puro, sem backend, aberto com dois cliques em
 
 1. **Usar só a aba `BASE_PCP_CARTEIRA`.** A primeira versão usou outro arquivo e foi refeita por isso.
 2. **OS e serviço são coisas diferentes.** OS = 1 linha da base. Serviços = **soma da coluna `QTD`**.
-3. **Uma OS pendente com prazo no mês atual nunca pode ser programada para o mês seguinte.**
+3. **Só OS pendente com prazo no mês atual pode ser programada**, e nunca para o mês seguinte. O calendário mostra só OS com prazo no período selecionado.
 4. **Redistribuir e resetar afetam só as OS filtradas.**
 5. **Filtros são de seleção múltipla e interligados** (opções sem OS somem).
 6. **A Visão geral sempre abre no mês atual**, pela coluna `PRAZO`.

@@ -179,11 +179,6 @@
     &:focus-within { border-color: $neo-green; @include focus-ring; }
   }
 
-  &__check {
-    display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: $ink-700; cursor: pointer;
-    input { accent-color: $neo-green; width: 15px; height: 15px; }
-  }
-
   &__list {
     flex: 1; min-height: 120px; overflow: auto;
     display: flex; flex-direction: column; gap: 8px;

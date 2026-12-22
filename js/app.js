@@ -281,6 +281,7 @@
     if (preset !== 'custom') [from, to] = presetRange(preset);
     if (from && to && from > to) [from, to] = [to, from];
     state.range = { preset, from: from || '', to: to || '' };
+    syncCalToRange();
     syncRangeUI();
   }
 
@@ -289,6 +290,13 @@
     if (!from && !to) return true;
     return !!r.prazo && (!from || r.prazo >= from) && (!to || r.prazo <= to);
   };
+  // O mês exibido no calendário acompanha o período: se ficar fora dele, vai para hoje ou para o início do período
+  function syncCalToRange() {
+    const { from, to } = state.range, { y, m } = state.cal;
+    if ((!from || lastDay(y, m) >= from) && (!to || firstDay(y, m) <= to)) return;
+    const d = parseISO((!from || TODAY >= from) && (!to || TODAY <= to) ? TODAY : from || to);
+    state.cal = { y: d.getFullYear(), m: d.getMonth() };
+  }
   const rangeList = (list) => (state.range.from || state.range.to ? list.filter(inRange) : list);
 
   // Mês do período quando ele é exatamente um mês completo (ex.: 01/12 a 31/12)
@@ -323,7 +331,7 @@
   // consideram todos os OUTROS filtros ativos (+ busca, serviço e
   // período quando a tela usa período). Opções sem ordens somem.
   // ---------------------------------------------------------
-  const viewUsesRange = () => state.view === 'dashboard' || state.view === 'servicos' || (state.view === 'ordens' && state.ordRange);
+  const viewUsesRange = () => ['dashboard', 'servicos', 'calendario'].includes(state.view) || (state.view === 'ordens' && state.ordRange);
 
   // Filtros globais = colunas da BASE_PCP_CARTEIRA (todos com seleção múltipla)
   const FILTERS = [
@@ -478,7 +486,7 @@
     $('#app').classList.remove('is-mobile-open');
     $('.backdrop')?.remove();
     $('#content').scrollTop = 0;
-    $('#period').hidden = !['dashboard', 'servicos'].includes(view);
+    $('#period').hidden = !['dashboard', 'servicos', 'calendario'].includes(view);
     $('#btnBase').hidden = $('#btnZap').hidden = view !== 'dashboard';
     render();
   }
@@ -489,7 +497,7 @@
     updateBadges(list);
     if (state.view === 'dashboard') renderDashboard(rangeList(list));
     if (state.view === 'ordens') renderOrders(ordersList());
-    if (state.view === 'calendario') { renderCalendar(list); renderSide(list); }
+    if (state.view === 'calendario') { const l = rangeList(list); renderCalendar(l); renderSide(l); }
     if (state.view === 'servicos') renderServices(rangeList(list));
     if (state.view === 'equipes') renderTeams(list);
   }
@@ -914,8 +922,29 @@
     return idx;
   }
 
+  // OS do calendário: filtros globais + prazo dentro do período selecionado
+  const calList = () => rangeList(filtered());
+
+  function renderCalInfo(list) {
+    const { y, m } = state.cal, a = firstDay(y, m), b = lastDay(y, m);
+    let mes = 0, sem = 0;
+    list.forEach((r) => { const k = dayOf(r); if (!k) sem++; else if (k >= a && k <= b) mes++; });
+    const fora = list.length - mes - sem;
+    $('#periodInfo').innerHTML = `<b>${fmtN(list.length)}</b> OS com prazo no período · <b>${fmtN(mes)}</b> em ${MONTHS[m]}`
+      + (fora ? ` · <b>${fmtN(fora)}</b> em outros meses` : '') + (sem ? ` · <b>${fmtN(sem)}</b> sem data` : '');
+    const { from, to } = state.range;
+    const ok = (!from || from <= CUR_TO) && (!to || to >= CUR_FROM);
+    ['#btnRedistribuir', '#btnResetRedist'].forEach((s) => {
+      const el = $(s);
+      el.dataset.tt = el.dataset.tt || el.title;
+      el.disabled = !ok;
+      el.title = ok ? el.dataset.tt : `Só para OS com prazo em ${MES_ATUAL}. Selecione o mês atual no período.`;
+    });
+  }
+
   function renderCalendar(list) {
     const { y, m } = state.cal;
+    renderCalInfo(list);
     $('#calMonth').innerHTML = `<span>${cap(MONTHS[m])} de ${y}</span>`;
     const idx = dayIndex(list);
     const first = new Date(y, m, 1);
@@ -940,7 +969,7 @@
           style="--heat:${heat.toFixed(2)};animation-delay:${i * 12}ms">
         <div class="day__top">
           <span class="day__num">${d.getDate()}</span>
-          <button class="day__add" data-add="${k}" title="Agendar OS em ${fmtD(k)}" aria-label="Agendar ordem neste dia">${icon('plus')}</button>
+          ${diaNoMesAtual(k) ? `<button class="day__add" data-add="${k}" title="Agendar OS em ${fmtD(k)}" aria-label="Agendar ordem neste dia">${icon('plus')}</button>` : ''}
         </div>
         ${g ? `<div class="day__stats">
           ${g.exec ? `<span class="day__stat day__stat--exec" title="Executadas">${fmtCompact(g.exec)}</span>` : ''}
@@ -954,17 +983,14 @@
   const order = (r) => ({ late: 0, pend: 1, exec: 2 }[stateOf(r)]);
   const chipHTML = (r) => `<div class="chip chip--${stateOf(r)}" draggable="true" data-id="${r.id}" title="${esc(r.os)} — ${esc(r.desc || r.tipo)}"><span>${esc(r.os)}</span></div>`;
 
-  // Painel lateral: OS pendentes para arrastar até um dia do calendário
-  const side = { tab: 'semprog', q: '', month: false, limit: 60, collapsed: false };
+  // Painel lateral: OS pendentes, com prazo no mês atual, para arrastar até um dia do calendário
+  const side = { tab: 'semprog', q: '', limit: 60, collapsed: false };
   function sideItems(list) {
-    const { y, m } = state.cal;
-    const mFrom = firstDay(y, m), mTo = lastDay(y, m);
     const q = side.q.trim().toLowerCase();
     return list.filter((r) => {
-      if (isExec(r)) return false;
+      if (!podeProgramar(r)) return false;
       if (side.tab === 'semprog' && r.prog) return false;
       if (side.tab === 'late' && !isLate(r)) return false;
-      if (side.month && !(r.prazo && r.prazo >= mFrom && r.prazo <= mTo)) return false;
       if (q && !`${r.os} ${r.alim} ${r.tipo} ${r.desc} ${r.regiao} ${r.turma} ${r.chave}`.toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => (a.prazo || '9').localeCompare(b.prazo || '9') || String(a.os).localeCompare(String(b.os)));
@@ -978,9 +1004,10 @@
     const qtd = items.reduce((a, r) => a + num(r.qtd), 0);
     $('#sideCount').textContent = `${fmtN(items.length)} ${items.length === 1 ? 'ordem' : 'ordens'} · ${fmtQ(qtd)} serviços`;
     const shown = items.slice(0, side.limit);
+    const temMes = list.some(podeProgramar);
     $('#sideList').innerHTML = shown.length
       ? shown.map(sideCardHTML).join('') + (items.length > side.limit ? `<button class="btn btn--ghost btn--sm cal-side__more" data-side-more>Mostrar mais ${fmtN(Math.min(60, items.length - side.limit))} de ${fmtN(items.length - side.limit)}</button>` : '')
-      : emptyHTML('Nada para agendar', side.tab === 'semprog' ? 'Todas as pendentes desta seleção já têm programação.' : 'Nenhuma ordem com estes filtros.');
+      : emptyHTML('Nada para agendar', !temMes ? `Só OS pendentes com prazo em ${MES_ATUAL} podem ser programadas, e não há nenhuma nesta seleção.` : side.tab === 'semprog' ? 'Todas as pendentes desta seleção já têm programação.' : 'Nenhuma ordem com estes filtros.');
   }
   const sideCardHTML = (r) => `
     <div class="side-card side-card--${stateOf(r)}" draggable="true" data-id="${r.id}" title="Arraste para um dia para agendar · clique para editar">
@@ -1007,7 +1034,7 @@
   function renderDrawer(fresh) {
     const k = openDayKey;
     if (!k) return;
-    const items = filtered().filter((r) => dayOf(r) === k).sort((a, b) => order(a) - order(b) || a.os.localeCompare(b.os));
+    const items = calList().filter((r) => dayOf(r) === k).sort((a, b) => order(a) - order(b) || a.os.localeCompare(b.os));
     const s = { exec: 0, pend: 0, late: 0 };
     items.forEach((r) => s[stateOf(r)]++);
     const d = parseISO(k);
@@ -1028,11 +1055,11 @@
         <div class="drawer__stats"><span>✓ ${fmtN(s.exec)} executadas</span><span>● ${fmtN(s.pend)} pendentes</span>${s.late ? `<span>⚠ ${fmtN(s.late)} atrasadas</span>` : ''}</div>
       </div>
       <div class="drawer__tools">
-        <button class="btn btn--primary btn--sm" data-add="${k}">${icon('plus')}Agendar neste dia</button>
+        ${diaNoMesAtual(k) ? `<button class="btn btn--primary btn--sm" data-add="${k}">${icon('plus')}Agendar neste dia</button>` : ''}
         ${s.pend + s.late ? `<button class="btn btn--soft btn--sm" data-done-all="${k}">${icon('check')}Executar todas</button>` : ''}
       </div>
       <div class="drawer__list">
-        ${list.length ? list.map(cardHTML).join('') : emptyHTML('Dia livre', 'Nenhuma ordem programada para este dia.')}
+        ${list.length ? list.map(cardHTML).join('') : emptyHTML('Dia livre', 'Nenhuma ordem com prazo no período selecionado neste dia.')}
         ${items.length > drawerLimit ? `<button class="btn btn--ghost" data-more>Mostrar mais ${fmtN(Math.min(60, items.length - drawerLimit))} de ${fmtN(items.length - drawerLimit)} restantes</button>` : ''}
       </div>`;
     if (fresh) dr.classList.remove('is-closing');
@@ -1061,16 +1088,23 @@
     setTimeout(() => dr.remove(), 280);
   }
 
-  // Regra: OS pendente com prazo no mês atual nunca pode ser programada depois do fim do mês atual
+  // Regra: só OS pendente com prazo no mês atual pode ser programada, e nunca para depois do fim do mês atual
   const CUR_FROM = TODAY.slice(0, 8) + '01';
   const CUR_TO = lastDay(+TODAY.slice(0, 4), +TODAY.slice(5, 7) - 1);
   const prazoNoMesAtual = (r) => !!r.prazo && r.prazo >= CUR_FROM && r.prazo <= CUR_TO;
+  const MES_ATUAL = `${MONTHS[+TODAY.slice(5, 7) - 1]} de ${TODAY.slice(0, 4)}`;
+  const podeProgramar = (r) => !isExec(r) && prazoNoMesAtual(r);
+  const diaNoMesAtual = (k) => k >= CUR_FROM && k <= CUR_TO;
   const violaMesAtual = (r, day) => !isExec(r) && prazoNoMesAtual(r) && day > CUR_TO;
 
   // Arrastar e soltar para reprogramar
   function reschedule(id, day) {
     const r = byId.get(id);
     if (!r || dayOf(r) === day) return;
+    if (!isExec(r) && !podeProgramar(r)) {
+      toast('Não permitido', `${r.os} tem prazo ${r.prazo ? 'em ' + fmtD(r.prazo) : 'não informado'}. Só OS com prazo em ${MES_ATUAL} podem ser programadas.`, 'warn');
+      return;
+    }
     if (violaMesAtual(r, day)) {
       toast('Não permitido', `${r.os} tem prazo em ${fmtD(r.prazo)} e não pode passar para o mês seguinte.`, 'warn');
       return;
@@ -1107,7 +1141,7 @@
     const isOk = (k) => allow.has(parseISO(k).getDay()) && !fer.has(k);
     const okDays = days.filter(isOk);
     const w = (r) => (redist.peso === 'hh' ? num(r.hh) : redist.peso === 'qtd' ? num(r.qtd) : 1);
-    const pend = filtered().filter((r) => !isExec(r) && prazoNoMesAtual(r));
+    const pend = calList().filter(podeProgramar);
     // programação válida = dentro da janela [início, min(prazo, fim do mês)]
     const valid = (r) => r.prog && r.prog >= start && r.prog <= (r.prazo > start ? r.prazo : start);
     const move = pend.filter((r) => redist.escopo === 'todas' || !valid(r));
@@ -1190,11 +1224,14 @@
   }
 
   // Texto com os filtros ativos (só as OS filtradas são redistribuídas)
+  // período que corta o mês atual também limita quais OS entram
+  const periodoCortaMes = () => state.range.from > CUR_FROM || (!!state.range.to && state.range.to < CUR_TO);
   function activeFiltersText() {
     const parts = FILTERS.filter((f) => state.f[f.key].length)
       .map((f) => `<b>${esc(f.col)}</b>: ${esc(state.f[f.key].join(', '))}`);
     if (state.f.serv) parts.push(`<b>Serviço</b>: ${esc(state.f.serv)}`);
     if (state.f.q.trim()) parts.push(`<b>Busca</b>: “${esc(state.f.q.trim())}”`);
+    if (periodoCortaMes()) parts.push(`<b>Prazo</b>: ${rangeLabel(true)}`);
     return parts.length
       ? `Somente as OS filtradas serão redistribuídas — ${parts.join(' · ')}.`
       : 'Nenhum filtro ativo: todas as OS pendentes com prazo no mês entram na redistribuição.';
@@ -1316,8 +1353,8 @@
   // escopo 'todas': volta à data da planilha, inclusive o que foi agendado à mão
   function planReset(escopo) {
     const out = { items: [], manual: 0 };
-    for (const r of filtered()) {
-      if (isExec(r) || !prazoNoMesAtual(r)) continue;
+    for (const r of calList()) {
+      if (!podeProgramar(r)) continue;
       const log = overlay.redist[r.id];
       if (escopo === 'todas') {
         const to = r.user && log && log.para === r.prog ? log.de : sourceProg(r);
@@ -1359,7 +1396,7 @@
     m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
     $$('[data-close]', m).forEach((b) => (b.onclick = close));
     m._close = close;
-    const hasFilter = FILTERS.some((f) => state.f[f.key].length) || state.f.serv || state.f.q.trim();
+    const hasFilter = FILTERS.some((f) => state.f[f.key].length) || state.f.serv || state.f.q.trim() || periodoCortaMes();
     $('#rsFilters', m).innerHTML = hasFilter
       ? activeFiltersText().replace('serão redistribuídas', 'serão resetadas')
       : 'Nenhum filtro ativo: vale para todas as regiões e alimentadores.';
@@ -1410,7 +1447,7 @@
   }
 
   function markDayDone(day) {
-    const items = filtered().filter((r) => !isExec(r) && r.prog === day);
+    const items = calList().filter((r) => !isExec(r) && r.prog === day);
     const prevs = items.map((r) => [r.id, pick(r)]);
     const execDay = day <= TODAY ? day : TODAY;
     items.forEach((r) => saveRecord({ status: 'EXECUTADO', exec: execDay }, r.id));
@@ -1430,7 +1467,7 @@
 
   function openForm(id, presetDay) {
     const r = id ? byId.get(id) : null;
-    const day = presetDay || TODAY;
+    const day = presetDay && diaNoMesAtual(presetDay) ? presetDay : TODAY;
     const v = r ? pick(r) : {
       ...blank(), status: 'PENDENTE', executor: 'PROPRIO', classificacao: 'CARTEIRA',
       prog: day, prazo: endOfMonth(day), regiao: singleOf('regiao'), tipo: singleOf('tipo'),
@@ -1536,9 +1573,30 @@
       execInput.closest('.field').style.opacity = done ? 1 : 0.5;
       if (done && !execInput.value) execInput.value = form.elements.prog.value && form.elements.prog.value <= TODAY ? form.elements.prog.value : TODAY;
     };
-    form.addEventListener('change', (e) => { if (e.target.name === 'status') syncExec(); });
+    // Data programada só é liberada para pendente com prazo no mês atual; fora disso fica como estava
+    const progInput = form.elements.prog, progField = progInput.closest('.field');
+    const progNote = document.createElement('small');
+    progNote.className = 'field__note';
+    progNote.textContent = `Só OS com prazo em ${MES_ATUAL} podem ser programadas.`;
+    progField.appendChild(progNote);
+    const progLocked = () => form.elements.status.value !== 'EXECUTADO' && !prazoNoMesAtual({ prazo: form.elements.prazo.value });
+    let progLivre = progInput.value; // volta se o prazo voltar para o mês atual
+    const syncProg = () => {
+      const lock = progLocked();
+      if (lock && !progInput.readOnly) { progLivre = progInput.value; progInput.value = r ? r.prog || '' : ''; }
+      if (!lock && progInput.readOnly) progInput.value = progLivre;
+      progInput.readOnly = lock;
+      progField.classList.toggle('is-locked', lock);
+      progNote.hidden = !lock;
+      progField.querySelector('.req').hidden = lock || form.elements.status.value === 'EXECUTADO';
+    };
+    form.addEventListener('change', (e) => {
+      if (e.target.name === 'status' || e.target.name === 'prazo') syncProg();
+      if (e.target.name === 'status') syncExec();
+    });
+    syncProg();
     syncExec();
-    setTimeout(() => form.elements[r ? 'prog' : 'os'].focus(), 80);
+    setTimeout(() => form.elements[r && !progLocked() ? 'prog' : 'os'].focus(), 80);
 
     const close = () => { m.classList.add('is-closing'); setTimeout(() => m.remove(), 200); };
     m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
@@ -1560,6 +1618,7 @@
       let ok = true;
       $$('.field', form).forEach((fl) => fl.classList.remove('is-invalid'));
       ['os', 'regiao', 'alim', 'tipo', 'prog', 'prazo'].forEach((k) => {
+        if (k === 'prog' && (progLocked() || data.status === 'EXECUTADO')) return;
         if (!String(data[k] || '').trim()) { form.elements[k].closest('.field').classList.add('is-invalid'); ok = false; }
       });
       if (data.status === 'EXECUTADO' && !data.exec) { execInput.closest('.field').classList.add('is-invalid'); ok = false; }
@@ -1714,7 +1773,7 @@
       toast('Exportação concluída', `${fmtN(all.length)} serviços exportados`, 'ok');
       return;
     }
-    const base = state.view === 'dashboard' || state.ordRange ? rangeList(filtered()) : filtered();
+    const base = viewUsesRange() ? rangeList(filtered()) : filtered();
     const rows = state.view === 'ordens' ? sorted(tabList(base)) : base;
     const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
     const cell = (r, c) => {
@@ -1992,7 +2051,7 @@
     const { y, m } = state.cal;
     const from = firstDay(y, m), to = lastDay(y, m);
     const okSit = (r) => rel.sit === 'todas' || (rel.sit === 'exec') === isExec(r);
-    const list = filtered();
+    const list = calList();
     const byDay = new Map();
     const T = { n: 0, exec: 0, pend: 0, late: 0, serv: 0, hh: 0 };
     for (const r of list) {
@@ -2012,7 +2071,7 @@
       if (i % 7 === 0) semanas.push([]);
       semanas[semanas.length - 1].push({ n: 0, ...byDay.get(k), dia: dt.getDate(), fora: dt.getMonth() !== m, hoje: k === TODAY });
     }
-    const filtros = filterLines();
+    const filtros = [`Prazo: ${rangeLabel(true)}`, ...filterLines()];
 
     const SIT = { exec: ['Executada', 'green'], pend: ['Pendente', 'amber'], late: ['Atrasada', 'red'] };
     const pl = (n, a, b) => `${fmtN(n)} ${n === 1 ? a : b}`;
@@ -2021,7 +2080,7 @@
       titulo: `Calendário de OS - ${cap(MONTHS[m])} de ${y}`,
       geradoEm: `${fmtD(TODAY)} às ${pad(now.getHours())}:${pad(now.getMinutes())}`,
       fonte: BASE.fonte + (BASE.teste ? ' · modo teste: pendentes com DATA_EXEC contadas como executadas' : ''),
-      filtros: filtros.length ? filtros : ['Nenhum (todas as OS)'],
+      filtros,
       situacao: { todas: 'todas', pend: 'somente pendentes', exec: 'somente executadas' }[rel.sit],
       kpis: [
         ['OS no calendário', fmtN(T.n), 'dark'], ['Executadas', fmtN(T.exec), 'green'], ['Pendentes no prazo', fmtN(T.pend), 'amber'], ['Atrasadas', fmtN(T.late), 'red'],
@@ -2359,11 +2418,13 @@
       const b = e.target.closest('[data-preset]');
       if (!b) return;
       setRange(b.dataset.preset);
-      render();
+      side.limit = 60;
+      render(); renderDrawer();
     });
     ['#pFrom', '#pTo'].forEach((s) => $(s).addEventListener('change', () => {
       setRange('custom', $('#pFrom').value, $('#pTo').value);
-      render();
+      side.limit = 60;
+      render(); renderDrawer();
     }));
     $('#ordRangeClear').onclick = () => { state.ordRange = false; render(); };
     $('#servChipClear').onclick = () => { state.f.serv = ''; syncFilterUI(); bump(); render(); };
@@ -2474,17 +2535,16 @@
     // Calendário
     $('#calPrev').onclick = () => shiftMonth(-1);
     $('#calNext').onclick = () => shiftMonth(1);
-    $('#calToday').onclick = () => { state.cal = { y: +TODAY.slice(0, 4), m: +TODAY.slice(5, 7) - 1 }; const l = filtered(); renderCalendar(l); if (side.month) renderSide(l); };
+    $('#calToday').onclick = () => showMonth(+TODAY.slice(0, 4), +TODAY.slice(5, 7) - 1);
     $('#btnRedistribuir').onclick = openRedistribute;
     $('#btnResetRedist').onclick = openResetRedist;
     $('#btnPdf').onclick = openReport;
     // Painel lateral do calendário
-    $('#sideTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (!b) return; side.tab = b.dataset.side; side.limit = 60; renderSide(filtered()); });
-    $('#sideQ').addEventListener('input', debounce((e) => { side.q = e.target.value; side.limit = 60; renderSide(filtered()); }, 180));
-    $('#sideMonth').addEventListener('change', (e) => { side.month = e.target.checked; side.limit = 60; renderSide(filtered()); });
-    $('#sideToggle').addEventListener('click', () => { side.collapsed = !side.collapsed; renderSide(filtered()); });
+    $('#sideTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (!b) return; side.tab = b.dataset.side; side.limit = 60; renderSide(calList()); });
+    $('#sideQ').addEventListener('input', debounce((e) => { side.q = e.target.value; side.limit = 60; renderSide(calList()); }, 180));
+    $('#sideToggle').addEventListener('click', () => { side.collapsed = !side.collapsed; renderSide(calList()); });
     $('#sideList').addEventListener('click', (e) => {
-      if (e.target.closest('[data-side-more]')) { side.limit += 60; renderSide(filtered()); return; }
+      if (e.target.closest('[data-side-more]')) { side.limit += 60; renderSide(calList()); return; }
       const c = e.target.closest('.side-card');
       if (c) openForm(c.dataset.id);
     });
@@ -2562,8 +2622,21 @@
 
   function shiftMonth(n) {
     const d = new Date(state.cal.y, state.cal.m + n, 1);
-    state.cal = { y: d.getFullYear(), m: d.getMonth() };
-    const l = filtered(); renderCalendar(l); if (side.month) renderSide(l);
+    showMonth(d.getFullYear(), d.getMonth());
+  }
+
+  // Troca o mês do calendário. Se o período é um mês (ou não alcança o mês pedido), o período vai junto;
+  // num intervalo maior, só muda o mês exibido.
+  function showMonth(y, m) {
+    const from = firstDay(y, m), to = lastDay(y, m), R = state.range;
+    const fora = (R.from && to < R.from) || (R.to && from > R.to);
+    state.cal = { y, m };
+    if (monthOfRange() || fora) {
+      const preset = ['mes', 'mesAnt', 'proxMes'].find((p) => presetRange(p)[0] === from) || 'custom';
+      setRange(preset, from, to);
+      side.limit = 60;
+    }
+    render(); renderDrawer();
   }
 
   // ---------------------------------------------------------
