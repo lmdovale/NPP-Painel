@@ -1,0 +1,373 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+// ---------------- Hero ----------------
+.hero {
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center;
+  padding: 28px 32px;
+  margin-bottom: 22px;
+  border-radius: $radius-xl;
+  color: $white;
+  overflow: hidden;
+  background:
+    radial-gradient(600px 300px at 85% 20%, rgba($neo-lime, .35), transparent 60%),
+    linear-gradient(120deg, $neo-green-900, $neo-green-700 55%, $neo-green);
+  box-shadow: $shadow;
+  animation: fadeUp .6s $ease-out both;
+
+  @include down($bp-md) { grid-template-columns: 1fr; padding: 22px; }
+  // com a meta visível, anéis um pouco menores para caberem lado a lado
+  &:has(.hero__meta:not([hidden])) {
+    .ring { width: 128px; height: 128px; }
+    .ring__center strong { font-size: 27px; }
+    h2 { font-size: 27px; }
+  }
+
+  // ondas de energia
+  &__waves {
+    position: absolute; inset: 0; pointer-events: none; opacity: .35;
+    path { fill: none; stroke: rgba($white, .5); stroke-width: 1.2; stroke-dasharray: 6 10; animation: dash 18s linear infinite; }
+    path:nth-child(2) { stroke: rgba($neo-lime, .9); animation-duration: 26s; animation-direction: reverse; }
+  }
+
+  &__eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 4px 12px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    background: rgba($white, .14);
+    i { width: 7px; height: 7px; border-radius: 50%; background: $neo-lime; box-shadow: 0 0 10px $neo-lime; }
+  }
+
+  h2 { margin: 14px 0 6px; font-size: 30px; font-weight: 800; line-height: 1.15; }
+  p { margin: 0; opacity: .85; max-width: 560px; }
+
+  &__ring {
+    position: relative; justify-self: end;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px;
+    @include down($bp-md) { justify-self: start; }
+  }
+
+  &__meta {
+    display: flex; align-items: center; gap: 18px;
+    padding-left: 22px; border-left: 1px solid rgba($white, .18);
+    animation: fadeUp .5s $ease-out both;
+    &[hidden] { display: none; }
+    .ring--meta .ring__bar { stroke: url(#metaGrad); }
+    &.is-ok .ring__center strong { color: #E9F7C9; }
+    @include down($bp-sm) { padding-left: 0; border-left: 0; }
+  }
+
+  &__legend {
+    display: grid; gap: 10px;
+    div { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    i { width: 12px; height: 12px; border-radius: 4px; }
+    b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    small { display: block; opacity: .75; font-size: 11px; }
+  }
+}
+
+@keyframes dash { to { stroke-dashoffset: -400; } }
+
+.ring {
+  position: relative; width: 156px; height: 156px; flex: none;
+  svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  circle { fill: none; stroke-width: 14; }
+  .ring__track { stroke: rgba($white, .14); }
+  .ring__bar {
+    stroke: url(#ringGrad); stroke-linecap: round;
+    transition: stroke-dashoffset 1.6s $ease-out;
+  }
+  &__center {
+    position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
+    strong { font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    small { opacity: .8; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; margin-top: 4px; }
+  }
+}
+
+// ---------------- KPIs ----------------
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+  @include down($bp-lg) { grid-template-columns: repeat(3, 1fr); &.kpis--4 { grid-template-columns: repeat(2, 1fr); } }
+  @include down($bp-sm) { grid-template-columns: repeat(2, 1fr); }
+}
+
+.kpi {
+  @include card(18px 20px);
+  position: relative; overflow: hidden;
+  cursor: pointer;
+  animation: fadeUp .6s $ease-out both;
+  @include stagger(5, 70ms);
+  transition: transform .35s $ease-out, box-shadow .35s, border-color .3s;
+
+  &:hover { transform: translateY(-4px); box-shadow: $shadow; border-color: rgba($neo-green, .3); }
+  &:focus-visible { @include focus-ring; }
+
+  &::before {
+    content: ''; position: absolute; left: 0; top: 0; right: 0; height: 3px;
+    background: var(--kpi-color, $neo-green);
+    transform-origin: left; animation: growX 1s $ease-out .3s both;
+  }
+
+  &__icon {
+    display: grid; place-items: center;
+    width: 40px; height: 40px; border-radius: 12px;
+    color: var(--kpi-color, $neo-green);
+    background: color-mix(in srgb, var(--kpi-color, #{$neo-green}) 12%, transparent);
+    margin-bottom: 14px;
+    svg { width: 20px; height: 20px; }
+  }
+
+  &__label { font-size: 12px; font-weight: 700; color: $ink-500; text-transform: uppercase; letter-spacing: .06em; }
+  &__value { font-size: 30px; font-weight: 800; line-height: 1.1; margin-top: 2px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  &__foot { margin-top: 6px; font-size: 12px; color: $ink-500; }
+
+  &--exec { --kpi-color: #{$st-exec}; }
+  &--pend { --kpi-color: #{$st-pend}; }
+  &--late { --kpi-color: #{$st-late}; }
+  &--week { --kpi-color: #{$neo-blue}; }
+}
+
+// ---------------- Grid do dashboard ----------------
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+
+  > .card { animation-delay: .25s; }
+  .span-8 { grid-column: span 8; }
+  .span-7 { grid-column: span 7; }
+  .span-5 { grid-column: span 5; }
+  .span-4 { grid-column: span 4; }
+  .span-6 { grid-column: span 6; }
+  .span-12 { grid-column: span 12; }
+
+  @include down($bp-lg) { .span-8, .span-7, .span-5, .span-4, .span-6 { grid-column: span 12; } }
+}
+
+.legend {
+  display: flex; flex-wrap: wrap; gap: 14px;
+  font-size: 12px; color: $ink-700; font-weight: 600;
+  span { display: inline-flex; align-items: center; gap: 6px; }
+  i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+}
+
+// Barras horizontais empilhadas (por UTD)
+.hbars {
+  display: grid; gap: 10px;
+
+  &__row {
+    display: grid; grid-template-columns: 150px 1fr 64px; align-items: center; gap: 12px;
+    font-size: 12.5px;
+    border-radius: 8px;
+    padding: 2px 4px;
+    cursor: pointer;
+    transition: background .2s;
+    &:hover { background: $neo-mint-50; }
+    @include down($bp-sm) { grid-template-columns: 100px 1fr 54px; }
+  }
+  &__name { font-weight: 600; color: $ink-700; @include truncate; }
+  &__track { display: flex; gap: 2px; height: 14px; }
+  &__seg {
+    height: 100%;
+    transform-origin: left;
+    animation: growX .9s $ease-out both;
+    &:first-child { border-radius: 4px 0 0 4px; }
+    &:last-child { border-radius: 0 4px 4px 0; }
+    &:only-child { border-radius: 4px; }
+    &--exec { background: $st-exec; }
+    &--pend { background: $st-pend; }
+  }
+  &__val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: $ink-900; }
+}
+
+// Barras verticais (tendência)
+.trend {
+  position: relative;
+  svg { display: block; width: 100%; height: 260px; overflow: visible; }
+  .grid line { stroke: $ink-200; stroke-dasharray: 3 4; }
+  .axis text { fill: $ink-400; font-size: 11px; font-family: $font-sans; }
+  .area { fill: url(#areaGrad); opacity: 0; animation: fadeIn 1s ease .6s forwards; }
+  .line { fill: none; stroke: $st-exec; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; animation: drawLine 1.6s $ease-out .2s forwards; }
+  .cross { stroke: $ink-400; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; transition: opacity .15s; }
+  .dot { fill: $white; stroke: $st-exec; stroke-width: 2; opacity: 0; transition: opacity .15s; }
+  &.is-hover .cross, &.is-hover .dot { opacity: 1; }
+}
+
+// Lista de próximos agendamentos
+.agenda {
+  display: grid; gap: 8px;
+  max-height: 340px; overflow: auto; @include scrollbar;
+
+  &__item {
+    display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid $ink-100;
+    background: $surface-alt;
+    cursor: pointer;
+    animation: fadeUp .5s $ease-out both;
+    @include stagger(10, 40ms, 200ms);
+    transition: transform .25s $ease-out, border-color .2s, box-shadow .25s;
+    &:hover { transform: translateX(4px); border-color: rgba($neo-green, .35); box-shadow: $shadow-sm; }
+  }
+
+  &__date {
+    display: grid; place-items: center;
+    height: 52px; border-radius: 10px;
+    background: linear-gradient(160deg, $neo-mint, $white);
+    border: 1px solid rgba($neo-green, .15);
+    line-height: 1;
+    b { font-size: 18px; font-weight: 800; color: $neo-green-800; }
+    small { font-size: 10px; text-transform: uppercase; color: $ink-500; font-weight: 700; letter-spacing: .05em; }
+  }
+
+  &__main { min-width: 0; strong { display: block; font-size: 13px; @include truncate; } small { color: $ink-500; font-size: 12px; @include truncate; display: block; } }
+  &.is-overdue &__date { background: linear-gradient(160deg, rgba($st-late, .1), $white); border-color: rgba($st-late, .2); b { color: $neo-red; } }
+  &.is-overdue &__count { background: rgba($st-late, .1); color: $neo-red; }
+  &__count { font-weight: 800; font-size: 13px; color: $neo-green-800; background: $neo-mint; border-radius: 999px; padding: 2px 10px; }
+}
+
+// Barras simples (por tipo)
+.tbars {
+  display: grid; gap: 12px;
+  &__row { display: grid; gap: 5px; font-size: 12.5px; }
+  &__top { display: flex; justify-content: space-between; gap: 8px; span { font-weight: 600; color: $ink-700; @include truncate; } b { font-variant-numeric: tabular-nums; } }
+  &__track { height: 8px; border-radius: 4px; background: $ink-100; overflow: hidden; }
+  &__fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, $neo-green-700, $neo-green); transform-origin: left; animation: growX 1s $ease-out both; }
+}
+
+// ---------------- Seletor de período (prazo) ----------------
+.period {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
+  margin-bottom: 18px;
+  padding: 12px 14px 12px 18px;
+  border-radius: $radius-lg;
+  background: $white;
+  border: 1px solid rgba($neo-green, .18);
+  box-shadow: $shadow-sm;
+  animation: fadeUp .5s $ease-out both;
+
+  &__label {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12.5px; color: $ink-700;
+    svg { width: 18px; height: 18px; color: $neo-green-700; }
+    b { color: $neo-green-800; }
+  }
+
+  &__chips {
+    display: inline-flex; flex-wrap: wrap; gap: 4px;
+    padding: 4px; border-radius: 12px; background: $ink-100;
+  }
+
+  &__chip {
+    height: 30px; padding: 0 12px;
+    border-radius: 9px;
+    font-size: 12.5px; font-weight: 700; color: $ink-500;
+    transition: background .25s, color .25s, box-shadow .25s, transform .25s $ease-out;
+    &:hover { color: $ink-900; }
+    &:focus-visible { @include focus-ring; }
+    &.is-active {
+      color: $white;
+      background: linear-gradient(135deg, $neo-green, $neo-green-700);
+      box-shadow: 0 6px 14px -6px rgba($neo-green, .8);
+      animation: pop .35s $ease-out;
+    }
+  }
+
+  &__range {
+    display: inline-flex; align-items: center; gap: 8px;
+    > svg { width: 16px; height: 16px; color: $ink-400; }
+    label {
+      position: relative; display: inline-flex; align-items: center;
+      span {
+        position: absolute; left: 10px; top: -7px; padding: 0 4px;
+        font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+        color: $neo-green-800; background: $white;
+      }
+    }
+    input {
+      height: 38px; padding: 0 10px;
+      border: 1px solid $ink-200; border-radius: 10px;
+      background: $white; font-weight: 600; font-size: 13px;
+      transition: border-color .2s, box-shadow .2s;
+      &:hover { border-color: $ink-300; }
+      &:focus { border-color: $neo-green; @include focus-ring; }
+    }
+  }
+
+  &__info {
+    margin-left: auto;
+    padding: 6px 12px; border-radius: 999px;
+    font-size: 12.5px; color: $neo-green-900; background: $neo-mint;
+    b { font-variant-numeric: tabular-nums; }
+    @include down($bp-lg) { margin-left: 0; }
+  }
+}
+
+// chip de período herdado na lista de ordens
+.orders-toolbar__left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.range-chip {
+  max-width: 360px;
+  > span { @include truncate; }
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 6px 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px; font-weight: 700;
+  color: $neo-green-900; background: $neo-mint;
+  border: 1px solid rgba($neo-green, .25);
+  animation: scaleIn .35s $ease-spring both;
+  svg { width: 15px; height: 15px; color: $neo-green-700; }
+  button {
+    display: grid; place-items: center;
+    width: 24px; height: 24px; border-radius: 50%;
+    font-size: 11px; color: $neo-green-800;
+    transition: background .2s, transform .3s $ease-spring;
+    &:hover { background: rgba($neo-green, .18); transform: rotate(90deg); }
+  }
+}
+
+// seletor de agrupamento do gráfico de barras
+.group-by {
+  display: inline-flex; flex-wrap: wrap; gap: 4px;
+  margin: -6px 0 16px;
+  padding: 4px; border-radius: 12px; background: $ink-100;
+}
+
+// ---------------- Seletor de medida (OS × Serviços/QTD) ----------------
+.hero__top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+
+.measure {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba($white, .12);
+  border: 1px solid rgba($white, .18);
+  backdrop-filter: blur(6px);
+
+  > span {
+    padding: 0 8px 0 10px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    opacity: .75;
+  }
+
+  button {
+    height: 28px; padding: 0 14px;
+    border-radius: 999px;
+    font-size: 12.5px; font-weight: 700;
+    color: rgba($white, .85);
+    transition: background .3s $ease-out, color .3s, box-shadow .3s, transform .25s $ease-out;
+    &:hover { color: $white; background: rgba($white, .1); }
+    &:focus-visible { outline: 2px solid $neo-lime; outline-offset: 2px; }
+    &.is-active {
+      color: $neo-green-900;
+      background: $white;
+      box-shadow: 0 6px 16px -6px rgba(#000, .45);
+      animation: pop .35s $ease-out;
+    }
+  }
+}

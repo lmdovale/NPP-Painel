@@ -1,0 +1,15 @@
+{
+  "name": "painel-os-neoenergia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Painel de acompanhamento e gestão de Ordens de Serviço",
+  "scripts": {
+    "build:css": "sass scss/main.scss css/main.css --style=compressed --no-source-map",
+    "watch:css": "sass --watch scss/main.scss css/main.css",
+    "dados": "python3 scripts/extrair_dados.py ../backlog_manut.xlsx",
+    "dados:teste": "python3 scripts/extrair_dados.py ../backlog_manut.xlsx --pendente-com-data-executada"
+  },
+  "devDependencies": {
+    "sass": "^1.80.0"
+  }
+}

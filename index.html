@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel de Ordens de Serviço · Neoenergia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+
+  <!-- Splash de carregamento -->
+  <div class="splash" id="splash" role="status" aria-live="polite">
+    <div class="splash__inner">
+      <svg class="splash__logo" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C3E08E"/><stop offset="1" stop-color="#00A443"/></linearGradient></defs>
+        <rect width="64" height="64" rx="18" fill="url(#sg)"/>
+        <path d="M35 10 18 36h12l-3 18 17-27H32z" fill="#fff"/>
+      </svg>
+      <div class="splash__title">Painel de Ordens de Serviço</div>
+      <div class="splash__sub" id="splashMsg">Carregando carteira de manutenção (BASE_PCP_CARTEIRA)…</div>
+      <div class="splash__bar"><span></span></div>
+    </div>
+  </div>
+
+  <div class="app" id="app">
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar" aria-label="Navegação principal">
+      <div class="sidebar__brand">
+        <div class="sidebar__logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#fff"/></svg></div>
+        <div class="sidebar__name"><strong>NPP - Núcleo de Produção e Produtividade</strong></div>
+      </div>
+
+      <div class="sidebar__section">Menu</div>
+      <nav class="nav">
+        <button class="nav__item is-active" data-view="dashboard"><i data-i="grid"></i><span class="nav__label">Visão geral</span></button>
+        <button class="nav__item" data-view="ordens" data-tab="PENDENTE"><i data-i="clock"></i><span class="nav__label">Pendentes</span><span class="nav__badge" id="badgePend">0</span></button>
+        <button class="nav__item" data-view="ordens" data-tab="EXECUTADO"><i data-i="check"></i><span class="nav__label">Executadas</span><span class="nav__badge" id="badgeExec">0</span></button>
+        <button class="nav__item" data-view="ordens" data-tab="TODAS"><i data-i="list"></i><span class="nav__label">Todas as ordens</span></button>
+        <button class="nav__item" data-view="servicos"><i data-i="tool"></i><span class="nav__label">Serviços</span></button>
+        <button class="nav__item" data-view="equipes"><i data-i="trophy"></i><span class="nav__label">Equipes</span></button>
+        <button class="nav__item" data-view="calendario"><i data-i="calendar"></i><span class="nav__label">Calendário</span></button>
+      </nav>
+
+      <div class="sidebar__section">Ações</div>
+      <nav class="nav">
+        <button class="nav__item" data-action="nova"><i data-i="plus"></i><span class="nav__label">Nova ordem</span></button>
+        <button class="nav__item" data-action="exportar"><i data-i="download"></i><span class="nav__label">Exportar CSV</span></button>
+        <button class="nav__item" id="btnSemDir" title="Relatório: PRIORIDADE = SEM DIRECIONAMENTO e PLANO_QUALIDADE = SIM"><i data-i="file"></i><span class="nav__label">Sem direcionamento</span></button>
+      </nav>
+
+      <div class="sidebar__footer">
+        <small>Fonte de dados</small>
+        <strong id="fonteNome">backlog_manut.xlsx</strong>
+        <small id="fonteData"></small>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <main class="main">
+      <header class="topbar">
+        <button class="topbar__toggle" id="btnToggle" aria-label="Recolher menu"><i data-i="menu"></i></button>
+        <div class="topbar__title">
+          <h1 id="viewTitle">Visão geral</h1>
+          <p id="viewSub">Acompanhamento das ordens de serviço de manutenção</p>
+        </div>
+        <div class="topbar__actions">
+          <label class="search">
+            <span class="sr-only">Buscar ordens</span>
+            <i data-i="search"></i>
+            <input id="q" type="search" placeholder="Buscar OS, alimentador, chave, placa, turma…" autocomplete="off">
+            <kbd>/</kbd>
+          </label>
+          <button class="btn btn--soft" id="btnZap" title="Gerar relatório por escrito da Visão geral para enviar por WhatsApp"><i data-i="chat"></i><span>WhatsApp</span></button>
+          <button class="btn btn--soft" id="btnBase" title="Selecionar um arquivo XLSX ou CSV para substituir a base de dados"><i data-i="upload"></i><span>Atualizar base</span></button>
+          <input type="file" id="baseFile" accept=".xlsx,.xlsm,.csv" hidden aria-label="Arquivo da base (XLSX ou CSV)">
+          <button class="btn btn--primary" data-action="nova"><i data-i="plus"></i><span>Nova OS</span></button>
+        </div>
+      </header>
+
+      <div class="content" id="content">
+        <!-- Filtros globais -->
+        <div class="filters" id="filters">
+          <span class="filters__label">Filtros</span>
+          <div class="ms" data-key="regiao"></div>
+          <div class="ms" data-key="tipo"></div>
+          <div class="ms" data-key="recurso"></div>
+          <div class="ms" data-key="executor"></div>
+          <div class="ms" data-key="prioridade"></div>
+          <span class="range-chip" id="servChip" hidden><i data-i="tool"></i><span id="servChipLabel"></span><button id="servChipClear" aria-label="Remover filtro de serviço">✕</button></span>
+          <button class="btn btn--ghost btn--sm" id="btnLimpar" hidden><i data-i="x"></i>Limpar</button>
+        </div>
+
+          <div class="period" id="period">
+            <div class="period__label"><i data-i="calendar"></i><span>Período por <b>prazo</b></span></div>
+            <div class="period__chips" role="group" aria-label="Períodos rápidos">
+              <button class="period__chip" data-preset="mesAnt">Mês anterior</button>
+              <button class="period__chip" data-preset="mes">Mês atual</button>
+              <button class="period__chip" data-preset="proxMes">Próximo mês</button>
+              <button class="period__chip" data-preset="tri">Trimestre</button>
+              <button class="period__chip" data-preset="ano">Ano</button>
+              <button class="period__chip" data-preset="tudo">Tudo</button>
+            </div>
+            <div class="period__range">
+              <label><span>De</span><input type="date" id="pFrom" aria-label="Prazo a partir de"></label>
+              <i data-i="chevR"></i>
+              <label><span>Até</span><input type="date" id="pTo" aria-label="Prazo até"></label>
+            </div>
+            <span class="period__info" id="periodInfo"></span>
+          </div>
+
+        <!-- ============ DASHBOARD ============ -->
+        <section class="view is-active" id="view-dashboard">
+          <div class="hero">
+            <svg class="hero__waves" viewBox="0 0 800 200" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 120 C150 60 250 180 400 110 S650 40 800 100"/>
+              <path d="M0 150 C120 110 280 200 420 140 S680 80 800 140"/>
+            </svg>
+            <div style="position:relative">
+              <div class="hero__top">
+                <span class="hero__eyebrow"><i></i>Atualizado <span id="heroHoje"></span></span>
+                <div class="measure" id="measure" role="group" aria-label="Contar por">
+                  <span>Contar por</span>
+                  <button data-m="os" class="is-active">Ordens (OS)</button>
+                  <button data-m="serv">Serviços (QTD)</button>
+                </div>
+              </div>
+              <h2 id="heroTitle">Backlog de manutenção</h2>
+              <p id="heroText">Acompanhe a execução das ordens de serviço de inspeção, correção e obras.</p>
+            </div>
+            <div class="hero__ring">
+              <div class="ring">
+                <svg viewBox="0 0 160 160" aria-hidden="true">
+                  <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C3E08E"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient></defs>
+                  <circle class="ring__track" cx="80" cy="80" r="66"/>
+                  <circle class="ring__bar" id="ringBar" cx="80" cy="80" r="66" stroke-dasharray="414.69" stroke-dashoffset="414.69"/>
+                </svg>
+                <div class="ring__center"><strong id="ringPct">0%</strong><small>executado</small></div>
+              </div>
+              <div class="hero__legend" id="heroLegend"></div>
+              <div class="hero__meta" id="heroMeta" hidden>
+                <div class="ring ring--meta">
+                  <svg viewBox="0 0 160 160" aria-hidden="true">
+                    <defs><linearGradient id="metaGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD36B"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient></defs>
+                    <circle class="ring__track" cx="80" cy="80" r="66"/>
+                    <circle class="ring__bar" id="metaBar" cx="80" cy="80" r="66" stroke-dasharray="414.69" stroke-dashoffset="414.69"/>
+                  </svg>
+                  <div class="ring__center"><strong id="metaPct">0%</strong><small>da meta</small></div>
+                </div>
+                <div class="hero__legend" id="metaLegend"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpis" id="kpis"></div>
+
+          <div class="dash-grid">
+            <article class="card span-7">
+              <div class="card__head">
+                <div><h3 class="card__title" id="groupTitle">Execução por região</h3><p class="card__sub" id="groupSub">Executadas × pendentes — top 10, clique para filtrar</p></div>
+                <div class="legend" id="groupLegend"><span><i style="background:#00843D"></i>Executadas</span><span><i style="background:#E0A21A"></i>Pendentes</span></div>
+              </div>
+              <div class="group-by" id="groupBy" role="group" aria-label="Agrupar por">
+                <button class="period__chip" data-g="regiao">Região</button>
+                <button class="period__chip" data-g="alim">Alimentador</button>
+                <button class="period__chip" data-g="turma">Turma</button>
+                <button class="period__chip" data-g="empresa">Empresa</button>
+                <button class="period__chip" data-g="classificacao">Classificação</button>
+                <button class="period__chip" data-g="prioridade">Prioridade</button>
+              </div>
+              <div class="hbars" id="chartUtd"></div>
+            </article>
+
+            <article class="card span-5">
+              <div class="card__head">
+                <div><h3 class="card__title" id="agendaTitle">Próximos agendamentos</h3><p class="card__sub" id="agendaSub">Pendentes programadas a partir de hoje</p></div>
+                <button class="btn btn--soft btn--sm" data-goto="calendario"><i data-i="calendar"></i>Calendário</button>
+              </div>
+              <div class="agenda" id="agenda"></div>
+            </article>
+
+            <article class="card span-8">
+              <div class="card__head">
+                <div><h3 class="card__title" id="trendTitle">Ordens executadas por dia</h3><p class="card__sub">Últimos 45 dias · ordens com prazo no período</p></div>
+                <span class="tag" id="trendTotal"></span>
+              </div>
+              <div class="trend" id="chartTrend"></div>
+            </article>
+
+            <article class="card span-4">
+              <div class="card__head">
+                <div><h3 class="card__title">Pendentes por tipo de defeito</h3><p class="card__sub">TIPO_DEFEITO — clique para filtrar</p></div>
+              </div>
+              <div class="tbars" id="chartTipo"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ============ SERVIÇOS ============ -->
+        <section class="view" id="view-servicos">
+          <div class="kpis kpis--4" id="servKpis"></div>
+          <div class="orders-toolbar">
+            <div class="orders-toolbar__left">
+              <span class="filters__label">Ordenar</span>
+              <div class="group-by" id="servSort" role="group" aria-label="Ordenar serviços">
+                <button class="period__chip" data-s="pend">Mais pendentes</button>
+                <button class="period__chip" data-s="late">Mais atrasadas</button>
+                <button class="period__chip" data-s="hh">Maior HH pendente</button>
+                <button class="period__chip" data-s="total">Mais ordens</button>
+                <button class="period__chip" data-s="pct">Menor % execução</button>
+                <button class="period__chip" data-s="az">A–Z</button>
+              </div>
+            </div>
+            <div class="orders-toolbar__right">
+              <span class="tag" id="servCount"></span>
+              <button class="btn btn--ghost" data-action="exportar"><i data-i="download"></i>Exportar serviços</button>
+            </div>
+          </div>
+          <div class="table-card">
+            <div class="table-wrap">
+              <table class="table table--serv">
+                <thead>
+                  <tr>
+                    <th>Serviço</th>
+                    <th>Tipo</th>
+                    <th>Ordens <span class="muted">(exec. × pend.)</span></th>
+                    <th class="num">OS distintas</th>
+                    <th class="num">Qtd. pendente</th>
+                    <th class="num">HH pendente</th>
+                    <th>Criticidade (pend.)</th>
+                    <th class="num">% exec.</th>
+                    <th class="col-actions"><span class="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody id="servBody"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="servMore"></div>
+          </div>
+          <p class="cal-hint"><i data-i="info"></i>O serviço vem da coluna DEFEITO sem a criticidade e a quantidade (ex.: "ÁRVORE › PODA MT"). A quantidade (QTD) é somada só dentro de cada serviço, porque as unidades variam (árvores, m², vãos…).</p>
+        </section>
+
+        <!-- ============ EQUIPES ============ -->
+        <section class="view" id="view-equipes">
+          <div class="period" id="teamPeriod">
+            <div class="period__label"><i data-i="calendar"></i><span>Período de <b>execução</b></span></div>
+            <div class="period__chips" role="group" aria-label="Período do ranking">
+              <button class="period__chip" data-tp="semana">Semana</button>
+              <button class="period__chip" data-tp="mes">Mês</button>
+              <button class="period__chip" data-tp="tri">Trimestre</button>
+              <button class="period__chip" data-tp="ano">Ano</button>
+            </div>
+            <div class="team-step">
+              <button class="btn btn--ghost btn--icon btn--sm" id="teamPrev" aria-label="Período anterior"><i data-i="chevL"></i></button>
+              <button class="btn btn--ghost btn--icon btn--sm" id="teamNext" aria-label="Próximo período"><i data-i="chevR"></i></button>
+            </div>
+            <div class="period__range">
+              <label><span>De</span><input type="date" id="teamFrom" aria-label="Executadas a partir de"></label>
+              <i data-i="chevR"></i>
+              <label><span>Até</span><input type="date" id="teamTo" aria-label="Executadas até"></label>
+            </div>
+            <span class="period__info" id="teamInfo"></span>
+          </div>
+          <div class="orders-toolbar">
+            <div class="orders-toolbar__left">
+              <span class="filters__label">Classificar por</span>
+              <div class="group-by" id="teamMetric" role="group" aria-label="Critério do ranking">
+                <button class="period__chip" data-tm="n">Nº de OS</button>
+                <button class="period__chip" data-tm="q">Serviços (QTD)</button>
+                <button class="period__chip" data-tm="h">HH</button>
+              </div>
+            </div>
+            <div class="orders-toolbar__right"><button class="btn btn--ghost" id="teamExport"><i data-i="download"></i>Exportar ranking (XLSX)</button></div>
+          </div>
+          <div class="kpis kpis--4" id="teamKpis"></div>
+          <div class="podium" id="podium"></div>
+          <div class="table-card">
+            <div class="table-wrap">
+              <table class="table table--team">
+                <thead><tr><th class="num">Posição</th><th>Turma</th><th id="teamBarHead"></th><th class="num">OS</th><th class="num">Serviços</th><th class="num">HH</th><th class="num">Dias com execução</th><th class="num">OS por dia</th><th class="num">Alimentadores</th></tr></thead>
+                <tbody id="teamBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <p class="cal-hint"><i data-i="info"></i><span id="teamHint"></span></p>
+        </section>
+
+        <!-- ============ ORDENS ============ -->
+        <section class="view" id="view-ordens">
+          <div class="orders-toolbar">
+            <div class="orders-toolbar__left">
+            <div class="segmented" id="tabs">
+              <span class="segmented__pill"></span>
+              <button class="segmented__btn" data-tab="PENDENTE">Pendentes <span class="count" id="cPend"></span></button>
+              <button class="segmented__btn" data-tab="ATRASADA">Atrasadas <span class="count" id="cLate"></span></button>
+              <button class="segmented__btn" data-tab="EXECUTADO">Executadas <span class="count" id="cExec"></span></button>
+              <button class="segmented__btn" data-tab="TODAS">Todas <span class="count" id="cAll"></span></button>
+            </div>
+              <span class="range-chip" id="ordRange" hidden><i data-i="calendar"></i><span id="ordRangeLabel"></span><button id="ordRangeClear" aria-label="Remover filtro de período">✕</button></span>
+            </div>
+            <div class="orders-toolbar__right">
+              <button class="btn btn--ghost" data-action="exportar"><i data-i="download"></i>Exportar</button>
+              <button class="btn btn--primary" data-action="nova"><i data-i="plus"></i>Nova OS</button>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th data-sort="os">Ordem<span class="arrow">▲</span></th>
+                    <th data-sort="regiao">Região / Alim.<span class="arrow">▲</span></th>
+                    <th data-sort="tipo">Defeito<span class="arrow">▲</span></th>
+                    <th data-sort="prioridade">Prioridade<span class="arrow">▲</span></th>
+                    <th data-sort="recurso">Recurso / Executor<span class="arrow">▲</span></th>
+                    <th data-sort="qtd" class="num" title="Serviços (QTD) e HH associado">Qtd · HH<span class="arrow">▲</span></th>
+                    <th data-sort="prog">Programação<span class="arrow">▲</span></th>
+                    <th data-sort="prazo">Prazo<span class="arrow">▲</span></th>
+                    <th data-sort="status">Status<span class="arrow">▲</span></th>
+                    <th class="col-actions"><span class="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="pager"></div>
+          </div>
+        </section>
+
+        <!-- ============ CALENDÁRIO ============ -->
+        <section class="view" id="view-calendario">
+          <div class="cal-toolbar">
+            <div class="cal-toolbar__nav">
+              <button class="btn btn--ghost btn--icon" id="calPrev" aria-label="Mês anterior"><i data-i="chevL"></i></button>
+              <button class="btn btn--ghost btn--icon" id="calNext" aria-label="Próximo mês"><i data-i="chevR"></i></button>
+              <button class="btn btn--soft btn--sm" id="calToday">Hoje</button>
+              <div class="cal-toolbar__month" id="calMonth"></div>
+            </div>
+            <div class="cal-toolbar__right">
+              <div class="legend">
+                <span><i style="background:#00843D"></i>Executadas</span>
+                <span><i style="background:#E0A21A"></i>Pendentes</span>
+                <span><i style="background:#D7263D"></i>Atrasadas</span>
+              </div>
+              <button class="btn btn--soft" id="btnRedistribuir" title="Distribuir as OS pendentes com prazo no mês atual pelos dias do mês atual"><i data-i="shuffle"></i>Redistribuir mês</button>
+              <button class="btn btn--ghost" id="btnResetRedist" title="Desfazer a redistribuição do mês atual"><i data-i="undo"></i>Resetar</button>
+              <button class="btn btn--ghost" id="btnPdf" title="Gerar relatório em PDF do mês exibido, com os filtros aplicados"><i data-i="file"></i>Relatório PDF</button>
+              <button class="btn btn--primary" data-action="nova"><i data-i="plus"></i>Agendar OS</button>
+            </div>
+          </div>
+          <div class="cal-layout" id="calLayout">
+            <aside class="cal-side" id="calSide" aria-label="Ordens para agendar">
+              <div class="cal-side__head">
+                <div>
+                  <h3>OS para agendar</h3>
+                  <p id="sideCount">—</p>
+                </div>
+                <button class="icon-btn" id="sideToggle" title="Recolher painel" aria-label="Recolher painel"><i data-i="chevL"></i></button>
+              </div>
+              <div class="cal-side__tabs group-by" id="sideTabs" role="group" aria-label="Quais ordens listar">
+                <button class="period__chip is-active" data-side="semprog" title="Pendentes sem data de programação">Sem data</button>
+                <button class="period__chip" data-side="late">Atrasadas</button>
+                <button class="period__chip" data-side="pend">Pendentes</button>
+              </div>
+              <label class="cal-side__search"><i data-i="search"></i><input type="search" id="sideQ" placeholder="Buscar OS, alimentador, defeito…" autocomplete="off"></label>
+              <label class="cal-side__check"><input type="checkbox" id="sideMonth"><span>Só prazo no mês exibido</span></label>
+              <div class="cal-side__list" id="sideList"></div>
+              <p class="cal-side__hint"><i data-i="info"></i>Arraste uma OS para um dia do calendário para agendá-la.</p>
+            </aside>
+            <div class="calendar">
+              <div class="calendar__head"><div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div></div>
+              <div class="calendar__grid" id="calGrid"></div>
+            </div>
+          </div>
+          <p class="cal-hint"><i data-i="info"></i>Arraste uma OS do painel lateral para um dia para agendar · clique em um dia para ver e editar as ordens · use o <b>+</b> para criar · arraste uma ordem para outro dia para reprogramar.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="layer"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="chart-tip" id="tip" role="tooltip"></div>
+
+  <script src="data/ordens.js"></script>
+  <script src="js/importar.js"></script>
+  <script src="js/relatorio.js"></script>
+  <script src="js/exportar.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

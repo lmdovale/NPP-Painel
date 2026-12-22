@@ -1,0 +1,286 @@
+@use 'variables' as *;
+@use 'mixins' as *;
+
+// ---------------- Modal (criar/editar OS) ----------------
+.modal {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  padding: 20px;
+  background: rgba($neo-green-950, .5);
+  backdrop-filter: blur(4px);
+  animation: fadeIn .25s both;
+
+  &.is-closing { pointer-events: none; animation: fadeIn .2s reverse both; .modal__box { animation: scaleIn .2s reverse both; } }
+
+  &__box {
+    width: min(820px, 100%);
+    max-height: calc(100vh - 40px);
+    display: flex; flex-direction: column;
+    border-radius: $radius-xl;
+    background: $white;
+    box-shadow: $shadow-lg;
+    overflow: hidden;
+    animation: scaleIn .45s $ease-spring both;
+  }
+
+  &__head {
+    position: relative;
+    display: flex; align-items: center; gap: 14px;
+    padding: 22px 26px;
+    color: $white;
+    background: radial-gradient(400px 200px at 90% 0%, rgba($neo-lime, .4), transparent 60%),
+                linear-gradient(120deg, $neo-green-900, $neo-green-700);
+    h3 { font-size: 19px; font-weight: 800; }
+    p { margin: 2px 0 0; font-size: 12.5px; opacity: .8; }
+  }
+
+  &__icon {
+    display: grid; place-items: center;
+    width: 46px; height: 46px; border-radius: 14px;
+    background: rgba($white, .16);
+    svg { width: 22px; height: 22px; }
+  }
+
+  &__close {
+    margin-left: auto;
+    display: grid; place-items: center;
+    width: 36px; height: 36px; border-radius: 10px;
+    color: $white; background: rgba($white, .12);
+    transition: background .2s, transform .35s $ease-spring;
+    svg { width: 18px; height: 18px; }
+    &:hover { background: rgba($white, .24); transform: rotate(90deg); }
+  }
+
+  &__body { padding: 22px 26px; overflow: auto; @include scrollbar; }
+
+  &__foot {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px 26px;
+    border-top: 1px solid $ink-100;
+    background: $surface-alt;
+    .spacer { flex: 1; }
+  }
+}
+
+.form-section {
+  margin-bottom: 18px;
+  h4 {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 12px;
+    font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: $neo-green-800;
+    &::after { content: ''; flex: 1; height: 1px; background: $ink-200; }
+  }
+}
+
+.form-grid {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px;
+  .c2 { grid-column: span 2; }
+  .c3 { grid-column: span 3; }
+  .c4 { grid-column: span 4; }
+  .c6 { grid-column: span 6; }
+  @include down($bp-sm) { .c2, .c3, .c4 { grid-column: span 6; } }
+}
+
+.field {
+  display: grid; gap: 6px;
+  label { font-size: 12px; font-weight: 700; color: $ink-700; }
+  .req { color: $neo-red; }
+
+  input, select, textarea {
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid $ink-200; border-radius: 10px;
+    background: $surface-alt;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+    &:hover { border-color: $ink-300; }
+    &:focus { border-color: $neo-green; background: $white; @include focus-ring; }
+  }
+  textarea { height: 84px; padding: 10px 12px; resize: vertical; }
+  &.is-invalid input, &.is-invalid select { border-color: $neo-red; animation: shake .4s; }
+}
+
+@keyframes shake {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+// Toggle de status no formulário
+.status-switch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+
+  label {
+    position: relative;
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 2px solid $ink-200;
+    cursor: pointer;
+    font-weight: 700;
+    transition: border-color .25s, background .25s, transform .25s $ease-out;
+    &:hover { transform: translateY(-2px); }
+    input { position: absolute; opacity: 0; pointer-events: none; }
+    i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid $ink-300; transition: all .25s $ease-spring; }
+  }
+
+  label:has(input:checked) {
+    &.st-pend { border-color: $st-pend; background: rgba($st-pend, .1); i { border: 5px solid $st-pend; } }
+    &.st-exec { border-color: $st-exec; background: rgba($st-exec, .08); i { border: 5px solid $st-exec; } }
+  }
+}
+
+// ---------------- Drawer (dia do calendário) ----------------
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
+  width: min(460px, 100vw);
+  display: flex; flex-direction: column;
+  background: $white;
+  box-shadow: $shadow-lg;
+  animation: slideInRight .5s $ease-out both;
+
+  &.is-closing { pointer-events: none; animation: slideInRight .3s reverse both; }
+
+  &__head {
+    padding: 22px 22px 18px;
+    color: $white;
+    background: radial-gradient(300px 160px at 100% 0, rgba($neo-lime, .4), transparent 60%),
+                linear-gradient(120deg, $neo-green-900, $neo-green-700);
+    .row { display: flex; align-items: center; gap: 10px; }
+    h3 { font-size: 20px; font-weight: 800; }
+    p { margin: 4px 0 0; opacity: .8; font-size: 12.5px; }
+  }
+
+  &__stats { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;
+    span { padding: 4px 10px; border-radius: 999px; background: rgba($white, .14); font-size: 12px; font-weight: 700; }
+  }
+
+  &__tools { display: flex; gap: 8px; padding: 14px 22px; border-bottom: 1px solid $ink-100; align-items: center; }
+
+  &__list { flex: 1; overflow: auto; padding: 12px 16px 22px; display: grid; align-content: start; gap: 8px; @include scrollbar; }
+}
+
+.os-card {
+  display: grid; grid-template-columns: 4px 1fr auto; gap: 12px; align-items: center;
+  padding: 12px 12px 12px 0;
+  border-radius: 12px;
+  border: 1px solid $ink-100;
+  background: $white;
+  cursor: grab;
+  animation: fadeUp .4s $ease-out both;
+  @include stagger(20, 25ms);
+  transition: transform .25s $ease-out, box-shadow .25s, border-color .2s;
+  &:hover { transform: translateY(-2px); box-shadow: $shadow-sm; border-color: rgba($neo-green, .3); }
+
+  &__bar { align-self: stretch; border-radius: 0 4px 4px 0; background: $st-pend; }
+  &--exec &__bar { background: $st-exec; }
+  &--late &__bar { background: $st-late; }
+
+  &__main { min-width: 0; }
+  &__title { display: flex; gap: 8px; align-items: center; font-weight: 800; font-size: 13px; }
+  &__desc { font-size: 12px; color: $ink-500; @include truncate; }
+  &__meta { margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; font-size: 11px; color: $ink-500; }
+  &__actions { display: flex; gap: 2px; }
+}
+
+// ---------------- Redistribuir mês ----------------
+.modal__box--redist { width: min(980px, 100%); }
+
+.redist__opts {
+  display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-end;
+  margin-bottom: 18px;
+  .group-by { margin: 0; flex-wrap: nowrap; }
+  .period__chip { white-space: nowrap; }
+  input[type="date"] { height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid $ink-200; font: inherit; font-size: 13px; }
+}
+
+.redist__summary {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px;
+  margin-bottom: 16px;
+  div {
+    display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px;
+    background: $surface-alt; border: 1px solid $ink-100;
+    animation: fadeUp .4s $ease-out both;
+    @include stagger(6, 40ms);
+  }
+  b { font-size: 20px; font-weight: 800; color: $ink-900; font-variant-numeric: tabular-nums; }
+  span { font-size: 11px; color: $ink-500; line-height: 1.3; }
+  .is-ok { background: $neo-mint; border-color: rgba($neo-green, .3); b { color: $neo-green-700; } }
+  .is-bad { background: rgba($neo-red, .08); border-color: rgba($neo-red, .3); b { color: $neo-red; } }
+  @include down($bp-md) { grid-template-columns: repeat(3, 1fr); }
+}
+
+.redist__chart {
+  display: flex; align-items: stretch; gap: 4px;
+  height: 210px; padding: 12px 10px 8px;
+  border-radius: 16px; background: linear-gradient(180deg, $neo-mint-50, $white);
+  border: 1px solid $ink-100;
+  overflow-x: auto;
+}
+
+.rd-day {
+  flex: 1 0 22px; min-width: 22px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  &__v { height: 14px; font-size: 9.5px; font-weight: 700; color: $ink-700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  &__bar {
+    position: relative; flex: 1; width: 100%; max-width: 26px;
+    display: flex; flex-direction: column-reverse;
+    border-radius: 6px 6px 3px 3px; background: rgba($ink-200, .35); overflow: hidden;
+    i { display: block; width: 100%; transition: height .6s $ease-out; animation: growUp .7s $ease-out both; transform-origin: bottom; }
+  }
+  &__fix { background: $ink-300; }
+  &__new { background: linear-gradient(180deg, $neo-green, $neo-green-700); }
+  &__d { font-size: 11px; font-weight: 800; color: $ink-900; }
+  &__w { font-size: 9px; font-weight: 700; color: $ink-400; }
+  &__a { height: 12px; font-size: 9px; font-weight: 700; color: $neo-green-700; white-space: nowrap; }
+  &.is-off { opacity: .45; .rd-day__bar { background: repeating-linear-gradient(45deg, rgba($ink-200, .4) 0 4px, transparent 4px 8px); } }
+}
+
+@keyframes growUp { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+.redist__note {
+  margin: 12px 0 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: $ink-500;
+  svg { width: 16px; height: 16px; color: $neo-green; flex: none; }
+}
+
+// ---------------- Resetar redistribuição ----------------
+.modal__box--reset {
+  width: min(560px, 100%);
+  .group-by { margin: 0; justify-self: start; }
+}
+.reset__info { margin: 16px 0 0; font-size: 14px; line-height: 1.55; color: $ink-700; b { color: $ink-900; } }
+
+// ---------------- Atualizar base ----------------
+.modal__box--base {
+  width: min(600px, 100%);
+  #bsFile { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.base-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 0; @include down($bp-sm) { grid-template-columns: repeat(2, 1fr); } }
+.base-load {
+  height: 6px; border-radius: 99px; background: $ink-100; overflow: hidden;
+  span { display: block; width: 40%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, $neo-green-700, $neo-lime); animation: splashBar 1.1s ease-in-out infinite; }
+}
+.base-warn {
+  display: flex; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 10px;
+  font-size: 13px; line-height: 1.45; color: $ink-700; background: rgba($neo-amber, .12);
+  svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: $neo-amber; }
+}
+.base-teste {
+  display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px; border-radius: 10px;
+  border: 1px solid $ink-200; font-size: 13px; line-height: 1.45; color: $ink-700; cursor: pointer;
+  input { accent-color: $neo-green; width: 16px; height: 16px; margin-top: 1px; flex: none; }
+}
+
+// ---------------- Relatório para WhatsApp ----------------
+.modal__box--zap {
+  width: min(720px, 100%);
+  .group-by { margin: 0; justify-self: start; }
+  .field + .field { margin-top: 14px; }
+  textarea { width: 100%; min-height: 220px; font: 13px/1.5 $font-sans; resize: vertical; }
+  .modal__foot { flex-wrap: wrap; small { font-size: 12px; color: $ink-500; } }
+}
+.zap-secs {
+  display: flex; flex-wrap: wrap; gap: 8px 16px;
+  label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: $ink-700; cursor: pointer; }
+  input { width: 15px; height: 15px; padding: 0; accent-color: $neo-green; }
+}

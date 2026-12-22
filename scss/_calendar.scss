@@ -1,0 +1,234 @@
+@use 'sass:color';
+@use 'variables' as *;
+@use 'mixins' as *;
+
+.cal-toolbar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  margin-bottom: 16px;
+  animation: fadeUp .5s $ease-out both;
+
+  &__nav { display: flex; align-items: center; gap: 8px; }
+  &__month {
+    min-width: 210px;
+    font-size: 22px; font-weight: 800; letter-spacing: -.02em;
+    span { display: inline-block; animation: fadeUp .45s $ease-out both; }
+  }
+  &__right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+}
+
+.calendar {
+  @include card(0);
+  overflow: hidden;
+  animation: fadeUp .6s $ease-out .1s both;
+
+  &__head {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    background: linear-gradient(90deg, $neo-green-900, $neo-green-700);
+    color: rgba($white, .9);
+    div { padding: 12px 14px; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  }
+
+  &__grid {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: minmax(128px, 1fr);
+    @include down($bp-sm) { grid-auto-rows: minmax(84px, 1fr); }
+  }
+}
+
+.day {
+  --heat: 0;
+  position: relative;
+  display: flex; flex-direction: column; gap: 4px;
+  min-width: 0;
+  padding: 8px 8px 10px;
+  border-right: 1px solid $ink-100;
+  border-bottom: 1px solid $ink-100;
+  background: color-mix(in srgb, #{$neo-green} calc(var(--heat) * 9%), #{$white});
+  cursor: pointer;
+  animation: dayIn .5s $ease-out both;
+  transition: background .25s, box-shadow .25s, transform .25s $ease-out;
+
+  &:nth-child(7n) { border-right: 0; }
+  &:hover { box-shadow: inset 0 0 0 2px rgba($neo-green, .45); z-index: 1; .day__add { opacity: 1; transform: none; } }
+  &:focus-visible { @include focus-ring; z-index: 2; }
+
+  &.is-out { background: $surface-alt; .day__num { color: $ink-300; } }
+  &.is-weekend:not(.is-out) .day__num { color: $ink-400; }
+
+  &.is-today {
+    .day__num {
+      color: $white;
+      background: linear-gradient(135deg, $neo-green, $neo-green-700);
+      box-shadow: 0 6px 14px -4px rgba($neo-green, .7);
+    }
+  }
+
+  &.is-selected { box-shadow: inset 0 0 0 2px $neo-green; background: $neo-mint; }
+
+  &.is-drop { box-shadow: inset 0 0 0 2px $neo-lime; background: rgba($neo-lime, .22); transform: scale(.98); }
+
+  &__top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+
+  &__num {
+    display: grid; place-items: center;
+    width: 28px; height: 28px; border-radius: 9px;
+    font-weight: 800; font-size: 13px; color: $ink-900;
+  }
+
+  &__add {
+    display: grid; place-items: center;
+    width: 24px; height: 24px; border-radius: 7px;
+    color: $neo-green-800; background: $white; border: 1px solid rgba($neo-green, .3);
+    opacity: 0; transform: scale(.7);
+    transition: opacity .2s, transform .3s $ease-spring, background .2s;
+    svg { width: 14px; height: 14px; }
+    &:hover { background: $neo-green; color: $white; }
+    @media (hover: none) { opacity: 1; transform: none; }
+  }
+
+  &__stats { display: flex; flex-wrap: wrap; gap: 4px; }
+
+  &__stat {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 7px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 800; font-variant-numeric: tabular-nums;
+    &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    &--exec { color: $neo-green-800; background: rgba($st-exec, .14); }
+    &--pend { color: #8A5D00; background: rgba($st-pend, .2); }
+    &--late { color: $neo-red; background: rgba($st-late, .12); }
+  }
+
+  &__items { display: grid; gap: 3px; min-width: 0; @include down($bp-sm) { display: none; } }
+
+  &__more { font-size: 11px; font-weight: 700; color: $neo-green-800; padding-left: 4px; }
+}
+
+@keyframes dayIn {
+  from { opacity: 0; transform: scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+
+.chip {
+  display: flex; align-items: center; gap: 5px;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px; font-weight: 600;
+  background: $white;
+  border-left: 3px solid $st-pend;
+  box-shadow: $shadow-xs;
+  cursor: grab;
+  transition: transform .2s $ease-out, box-shadow .2s;
+  span { @include truncate; }
+  &:hover { transform: translateX(2px); box-shadow: $shadow-sm; }
+  &:active { cursor: grabbing; }
+  &--exec { border-left-color: $st-exec; color: $ink-500; text-decoration: line-through; text-decoration-color: rgba($ink-500, .5); }
+  &--late { border-left-color: $st-late; }
+  &.is-dragging { opacity: .4; }
+}
+
+.cal-hint {
+  margin-top: 12px;
+  font-size: 12px; color: $ink-500;
+  display: flex; align-items: center; gap: 8px;
+  svg { width: 16px; height: 16px; color: $neo-green; }
+}
+
+// ---------------- Painel lateral: OS para agendar ----------------
+.cal-layout {
+  display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start;
+  transition: grid-template-columns .35s $ease-out;
+
+  &.is-collapsed {
+    grid-template-columns: 56px minmax(0, 1fr);
+    .cal-side { padding: 12px 8px; }
+    .cal-side > *:not(.cal-side__head) { display: none; }
+    .cal-side__head { flex-direction: column; > div { display: none; } }
+    #sideToggle svg { transform: rotate(180deg); }
+  }
+
+  @include down($bp-md) { grid-template-columns: 1fr; }
+}
+
+.cal-side {
+  @include card(16px);
+  position: sticky; top: 84px;
+  display: flex; flex-direction: column; gap: 12px;
+  max-height: calc(100vh - 110px);
+  animation: fadeUp .5s $ease-out both;
+
+  &__head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    h3 { margin: 0; font-size: 16px; font-weight: 800; color: $ink-900; }
+    p { margin: 2px 0 0; font-size: 12px; color: $ink-500; font-variant-numeric: tabular-nums; }
+    svg { transition: transform .3s $ease-out; }
+  }
+
+  &__tabs {
+    margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    .period__chip { font-size: 11.5px; padding: 6px 4px; text-align: center; white-space: nowrap; }
+  }
+
+  &__search {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 12px; height: 38px; border-radius: 11px;
+    border: 1px solid $ink-200; background: $surface-alt;
+    transition: border-color .2s, box-shadow .2s;
+    svg { width: 16px; height: 16px; color: $ink-400; flex: none; }
+    input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; color: $ink-900; }
+    &:focus-within { border-color: $neo-green; @include focus-ring; }
+  }
+
+  &__check {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: $ink-700; cursor: pointer;
+    input { accent-color: $neo-green; width: 15px; height: 15px; }
+  }
+
+  &__list {
+    flex: 1; min-height: 120px; overflow: auto;
+    display: flex; flex-direction: column; gap: 8px;
+    margin: 0 -6px; padding: 2px 6px 6px;
+  }
+  &__more { align-self: center; margin-top: 4px; }
+
+  &__hint {
+    margin: 0; display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; color: $ink-500;
+    svg { width: 14px; height: 14px; color: $neo-green; flex: none; }
+  }
+
+  .empty { padding: 28px 8px; }
+}
+
+.side-card {
+  --c: #{$st-pend};
+  position: relative;
+  display: flex; gap: 8px;
+  padding: 10px 10px 10px 8px;
+  border-radius: 12px;
+  border: 1px solid $ink-100;
+  border-left: 4px solid var(--c);
+  background: $white;
+  cursor: grab;
+  animation: fadeUp .35s $ease-out both;
+  transition: box-shadow .2s, transform .2s $ease-out, border-color .2s;
+
+  &--late { --c: #{$st-late}; }
+
+  &:hover { box-shadow: 0 8px 20px -10px rgba($neo-green-900, .35); transform: translateY(-1px); border-color: $ink-200; .side-card__grip { opacity: 1; } }
+  &:active { cursor: grabbing; }
+  &.is-dragging { opacity: .45; transform: scale(.97); }
+
+  &__grip { align-self: center; color: $ink-300; font-size: 12px; letter-spacing: -2px; opacity: .6; transition: opacity .2s; user-select: none; }
+  &__main { min-width: 0; flex: 1; display: grid; gap: 3px; }
+  &__top {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    .mono { font-family: $font-mono; font-size: 12px; font-weight: 600; color: $ink-900; }
+  }
+  &__prazo { font-size: 10.5px; font-weight: 700; color: $ink-500; white-space: nowrap; &.is-late { color: $st-late; } }
+  &__desc { font-size: 12px; color: $ink-700; @include truncate; }
+  &__meta {
+    display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 11px; color: $ink-500;
+    .mono { font-family: $font-mono; }
+  }
+}

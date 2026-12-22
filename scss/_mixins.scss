@@ -1,0 +1,41 @@
+@use 'variables' as *;
+
+@mixin up($bp) {
+  @media (min-width: $bp) { @content; }
+}
+
+@mixin down($bp) {
+  @media (max-width: $bp - 1) { @content; }
+}
+
+@mixin card($pad: 22px) {
+  background: $surface;
+  border: 1px solid rgba($ink-200, .8);
+  border-radius: $radius-lg;
+  box-shadow: $shadow-sm;
+  padding: $pad;
+}
+
+@mixin focus-ring {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba($neo-green, .28);
+}
+
+@mixin truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: $ink-300 transparent;
+  &::-webkit-scrollbar { width: 8px; height: 8px; }
+  &::-webkit-scrollbar-thumb { background: $ink-300; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+}
+
+@mixin stagger($n: 12, $step: 60ms, $base: 0ms) {
+  @for $i from 1 through $n {
+    &:nth-child(#{$i}) { animation-delay: $base + $i * $step; }
+  }
+}
