@@ -5,6 +5,6 @@ node_modules/
 .claude/settings.local.json
 
 # planilhas e relatórios exportados não vão para o repositório
-*.xlsx
+
 *.xlsm
 *.csv
